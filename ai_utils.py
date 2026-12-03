@@ -1,67 +1,51 @@
 import os
+import streamlit as st
 import google.generativeai as genai
 
-# Safe character limit so very long textbooks or notes don't exceed prompt limits
-MAX_TEXT_CHARS = 30000
 
-
-def get_gemini_model():
-    """Configures the Gemini API key and returns a ready-to-use Gemini model."""
-    api_key = os.environ.get("GEMINI_API_KEY")
+def _get_api_key():
+    if "GEMINI_API_KEY" in st.secrets:
+        return st.secrets["GEMINI_API_KEY"]
+    api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
         raise ValueError("Missing GEMINI_API_KEY environment variable.")
-
-    genai.configure(api_key=api_key)
-    return genai.GenerativeModel("gemini-2.5-flash")
+    return api_key
 
 
-def prepare_text(raw_text):
-    """Truncates text if it is longer than MAX_TEXT_CHARS."""
-    if len(raw_text) > MAX_TEXT_CHARS:
-        return raw_text[:MAX_TEXT_CHARS] + "\n\n[Note: File text was truncated due to length.]"
-    return raw_text
+def _configure_model():
+    genai.configure(api_key=_get_api_key())
+    return genai.GenerativeModel("gemini-3.5-flash-lite")
 
 
-def summarize_text(text):
-    """Generates a clear summary in short paragraphs."""
-    model = get_gemini_model()
-    safe_text = prepare_text(text)
+def summarize_text(text: str, file_name: str) -> str:
+    model = _configure_model()
     prompt = (
-        "You are a helpful school study assistant. "
-        "Write a clear, easy-to-understand summary of the following study material "
-        "in 2 to 4 short paragraphs:\n\n"
-        f"{safe_text}"
+        f"You are a helpful school study assistant. Summarize the following study material "
+        f"from '{file_name}' into a clear, easy-to-read overview with a short introduction "
+        f"and key bullet points.\n\nContent:\n{text[:30000]}"
     )
     response = model.generate_content(prompt)
     return response.text
 
 
-def make_study_notes(text):
-    """Generates organized bullet-point study notes with clear headings."""
-    model = get_gemini_model()
-    safe_text = prepare_text(text)
+def generate_study_notes(text: str, file_name: str) -> str:
+    model = _configure_model()
     prompt = (
-        "You are a helpful school study assistant. "
-        "Create organized, easy-to-revise study notes from the text below. "
-        "Use clear headings and concise bullet points for key concepts and definitions:\n\n"
-        f"{safe_text}"
+        f"You are a helpful school study assistant. Turn the following content from '{file_name}' "
+        f"into well-structured study notes with clear headings, definitions of important terms, "
+        f"and key takeaways for exam revision.\n\nContent:\n{text[:30000]}"
     )
     response = model.generate_content(prompt)
     return response.text
 
 
-def generate_questions(text, difficulty):
-    """Generates 10 practice questions (mix of MCQs and short answers) with answers at the end."""
-    model = get_gemini_model()
-    safe_text = prepare_text(text)
+def generate_questions(text: str, file_name: str, difficulty: str = "Medium") -> str:
+    model = _configure_model()
     prompt = (
-        f"You are a helpful school teacher. Based on the text below, create 10 practice questions "
-        f"at a '{difficulty}' difficulty level.\n"
-        "Rules:\n"
-        "- Include 5 Multiple Choice Questions (MCQs with options A, B, C, D) and 5 Short Answer Questions.\n"
-        "- Do NOT put the answers right after each question.\n"
-        "- Put a separate 'Answer Key' section at the very end with answers for all 10 questions.\n\n"
-        f"Study Material:\n{safe_text}"
+        f"You are a helpful school study assistant. Based on the content from '{file_name}', "
+        f"create 5 {difficulty}-level practice questions (a mix of multiple-choice and short-answer) "
+        f"to test a student's understanding. Include an Answer Key at the very bottom.\n\n"
+        f"Content:\n{text[:30000]}"
     )
     response = model.generate_content(prompt)
     return response.text
