@@ -1,0 +1,6 @@
+streamlit
+google-api-python-client
+google-auth
+google-generativeai
+pypdf
+python-docx
